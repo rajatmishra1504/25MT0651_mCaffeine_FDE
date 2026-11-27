@@ -53,3 +53,7 @@ The app creates its own tables on first start. You don't need to run any SQL.
 | `/health` → `database: unreachable` | Wrong `DATABASE_URL` (use the pooler URI, check the password), or the Supabase project is paused. |
 | Upload says "couldn't save the PDF to file storage" | Bucket name doesn't match `SUPABASE_BUCKET`, or the wrong key (must be service_role). `/health?full=1` shows `storage`. |
 | Can't log in as test users | `SEED_PASSWORD` was empty on first start. Set it and redeploy; missing users are created on boot. Existing users keep their old password. |
+| Storage returns 401/403 with a new-style `sb_secret_...` key | Use the **legacy service_role** key (Project Settings → API Keys → Legacy API keys). |
+
+**Security note:** on Postgres the app enables Row Level Security on its tables with no policies. Supabase's public
+REST API therefore can't read them (including password hashes), while the app, as the tables' owner, works normally.

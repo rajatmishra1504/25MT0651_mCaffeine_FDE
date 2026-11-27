@@ -177,4 +177,9 @@ def init_engine(database_url: str):
     if engine.dialect.name == "postgresql":
         with engine.begin() as conn:
             conn.execute(text(_APPEND_ONLY_SQL))
+            # Supabase auto-publishes tables in the "public" schema through its REST API.
+            # Turning on Row Level Security with NO policies blocks that API completely,
+            # while our app (which connects as the tables' owner) is unaffected.
+            for table in Base.metadata.sorted_tables:
+                conn.execute(text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY'))
     return engine
