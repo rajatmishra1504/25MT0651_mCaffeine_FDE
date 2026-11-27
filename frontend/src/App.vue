@@ -14,7 +14,7 @@ function logout() {
 
 <template>
   <header v-if="auth.user" class="topbar">
-    <router-link to="/" class="brand">📄 PO Desk <span class="muted">· PEP Brands</span></router-link>
+    <router-link to="/" class="brand">PO Desk <span class="muted">PEP Brands</span></router-link>
     <div class="who">
       <span class="name">{{ auth.user.full_name }}</span>
       <span v-for="r in auth.user.roles" :key="r" class="role" :class="r">{{ r === 'creator' ? 'Creator' : 'Approver' }}</span>

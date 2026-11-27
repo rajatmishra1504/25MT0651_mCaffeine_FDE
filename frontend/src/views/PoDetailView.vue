@@ -10,6 +10,7 @@ import { api } from '../api'
 import { toast } from '../store'
 import { ACTION_LABEL, STATUS_HELP, inr, showDate, showDateTime } from '../format'
 import StatusBadge from '../components/StatusBadge.vue'
+import StatusTrack from '../components/StatusTrack.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -109,6 +110,7 @@ const p = (path) => po.value?.checks?.problems?.[path]
       <h1>{{ po.po_number || 'PO (no number yet)' }} <StatusBadge :status="po.status" /></h1>
     </div>
     <p class="muted">{{ STATUS_HELP[po.status] }}</p>
+    <StatusTrack :status="po.status" :history="po.history" />
 
     <!-- Status-specific notes -->
     <div v-if="po.status === 'REJECTED' && lastRejection" class="note warn">

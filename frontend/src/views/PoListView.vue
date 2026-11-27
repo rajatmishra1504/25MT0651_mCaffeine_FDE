@@ -29,6 +29,32 @@ const search = ref('')
 const status = ref('')
 const items = ref([])
 const loading = ref(true)
+
+// Counts of every PO this user can see, by status. Clicking one jumps to that list.
+const counts = ref({})
+async function loadCounts() {
+  try {
+    const all = (await api('/api/pos?view=all')).items
+    counts.value = all.reduce((c, p) => ({ ...c, [p.status]: (c[p.status] || 0) + 1 }), {})
+  } catch {
+    counts.value = {}
+  }
+}
+loadCounts()
+
+const summary = computed(() => [
+  { status: 'DRAFT', label: 'Drafts', show: isCreator() },
+  { status: 'SUBMITTED', label: isApprover() ? 'Waiting for a decision' : 'With Finance', show: true },
+  { status: 'APPROVED', label: 'Approved', show: true },
+  { status: 'REJECTED', label: 'Sent back', show: true },
+].filter((x) => x.show))
+
+function jumpTo(st) {
+  if (st === 'SUBMITTED' && isApprover()) tab.value = 'queue'
+  else if ((st === 'APPROVED' || st === 'REJECTED') && isApprover()) tab.value = 'decided'
+  else tab.value = 'mine'
+  setTimeout(() => (status.value = st === 'SUBMITTED' && isApprover() ? '' : st))
+}
 const error = ref('')
 
 async function load() {
@@ -71,6 +97,14 @@ const emptyText = computed(() => ({
   <div class="list-head">
     <h1>Purchase orders</h1>
     <router-link v-if="isCreator()" to="/pos/new" class="btn primary">+ New PO</router-link>
+  </div>
+
+  <div class="summary" role="list">
+    <button v-for="x in summary" :key="x.status" class="summary-item" :class="x.status.toLowerCase()" role="listitem"
+            @click="jumpTo(x.status)">
+      <span class="summary-count">{{ counts[x.status] || 0 }}</span>
+      <span class="summary-label">{{ x.label }}</span>
+    </button>
   </div>
 
   <nav class="tabs">
