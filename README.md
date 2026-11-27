@@ -12,10 +12,10 @@ step is recorded, and nobody can approve their own PO, not even through the API.
 
 | Username | Role | Password |
 |---|---|---|
-| `creator1` | Creator | `<SEED_PASSWORD>` |
-| `creator2` | Creator (shows creators can't see each other's POs) | same |
-| `approver1` | Approver | same |
-| `lead1` | Creator + Approver (shows nobody can approve their own PO) | same |
+| `creator1` | Creator | `rajat` |
+| `creator2` | Creator (shows creators can't see each other's POs) | `rajat` |
+| `approver1` | Approver | `rajat` |
+| `lead1` | Creator + Approver (shows nobody can approve their own PO) | `rajat` |
 
 ## What works
 
