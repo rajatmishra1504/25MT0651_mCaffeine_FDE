@@ -3,6 +3,7 @@ The PO API.
 
   GET    /api/pos                 list POs I'm allowed to see (?view=mine|queue|decided, ?q=, ?status=)
   POST   /api/pos                 create a DRAFT (JSON, or multipart with "data" JSON + optional "file" PDF)
+  POST   /api/pos/extract         read a PO PDF and return the fields for the review form (nothing saved)
   POST   /api/pos/validate        run the checks without saving (live feedback while typing)
   GET    /api/pos/<id>            one PO + its checks + its action history
   PUT    /api/pos/<id>            edit (creator only, DRAFT/REJECTED only)
@@ -16,7 +17,7 @@ Every permission decision is delegated to permissions.py so all rules are in one
 import json
 import logging
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from sqlalchemy import func, or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -27,6 +28,7 @@ from ..checks import paise_to_rupees_str, parse_po_payload, run_checks
 from ..db import (APPROVED, DRAFT, REJECTED, SUBMITTED, ActionHistory, LineItem, PurchaseOrder,
                   SessionLocal, utcnow)
 from ..errors import ApiError
+from ..pdf_reader import extract_po
 from ..storage import StorageError, get_storage, make_key
 
 bp = Blueprint("pos", __name__, url_prefix="/api/pos")
@@ -222,6 +224,35 @@ def validate_po():
     if _po_number_taken(clean["po_number"], exclude_id=exclude):
         result["problems"]["po_number"] = _duplicate_message(clean["po_number"])
     result["ok"] = not result["problems"]
+    return jsonify(result)
+
+
+@bp.post("/extract")
+@login_required
+def extract_pdf():
+    """Part 1: read the uploaded PDF and return the fields to pre-fill the form.
+
+    Nothing is saved here. The creator reviews/corrects the values, then "Save draft"
+    sends them (and the same PDF) to POST /api/pos, where every check runs again.
+    """
+    perm.require_can_create(g.user)
+    upload = request.files.get("file")
+    if not upload or not upload.filename:
+        raise ApiError(400, "Please choose a PDF file.", fields={"file": "No file chosen"})
+    pdf_bytes = _read_pdf(upload)
+    result = extract_po(pdf_bytes, allow_ocr=current_app.config["OCR_ENABLED"])
+    log.info("PDF read file=%r readable=%s method=%s by=%s", upload.filename[:80], result["readable"],
+             result["extraction_method"], g.user.username)
+
+    if result["readable"]:
+        # Run the same checks now, so problems are highlighted the moment the form fills in.
+        clean, format_errors = parse_po_payload(result["fields"])
+        checks = run_checks(clean)
+        checks["problems"] = {**checks["problems"], **format_errors}
+        if _po_number_taken(clean["po_number"]):
+            checks["problems"]["po_number"] = _duplicate_message(clean["po_number"])
+        checks["ok"] = not checks["problems"]
+        result["checks"] = checks
     return jsonify(result)
 
 

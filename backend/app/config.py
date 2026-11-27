@@ -75,6 +75,10 @@ class Config:
     MAX_PDF_BYTES = 5 * 1024 * 1024
     MAX_CONTENT_LENGTH = MAX_PDF_BYTES + 512 * 1024  # PDF + the form fields around it
 
+    # --- Part 1: PDF reading -------------------------------------------------
+    # OCR is tried only when the text layer is unreadable, and only if Tesseract is installed.
+    OCR_ENABLED = _env("OCR_ENABLED", "1") not in ("0", "false", "no")
+
     # --- Seeding --------------------------------------------------------------
     # If set, the 4 test users are created on startup (only if they don't exist yet).
     # The password lives in an env var so it is not in the code.
