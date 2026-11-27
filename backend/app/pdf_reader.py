@@ -54,6 +54,7 @@ class Segment:
 class Line:
     top: float
     segments: list = field(default_factory=list)
+    page: int = 0
 
     @property
     def text(self):
@@ -61,11 +62,8 @@ class Line:
 
 
 # ============================================================ words -> lines ===
-def _words_to_lines(words):
-    """words: list of (x0, x1, top, bottom, text) in points. Groups words into lines by
-    vertical position, then splits each line into segments at wide gaps."""
-    if not words:
-        return []
+def _group_by_position(words):
+    """Group words into lines by vertical position (used for the PDF text layer)."""
     heights = [w[3] - w[2] for w in words if w[3] > w[2]]
     tol = (statistics.median(heights) if heights else 10) * 0.5
     words = sorted(words, key=lambda w: ((w[2] + w[3]) / 2, w[0]))
@@ -80,11 +78,20 @@ def _words_to_lines(words):
         current.append(w)
     if current:
         lines.append(current)
+    return lines
 
+
+def _words_to_lines(words, page=0, groups=None):
+    """words: list of (x0, x1, top, bottom, text) in points. Groups words into lines
+    (by position, or by the given groups, e.g. Tesseract's own line ids), then splits
+    each line into segments at wide horizontal gaps (column boundaries)."""
+    if not words:
+        return []
+    lines = groups if groups is not None else _group_by_position(words)
     out = []
-    for ws in lines:
-        ws.sort(key=lambda w: w[0])
-        line = Line(top=min(w[2] for w in ws))
+    for ws in sorted(lines, key=lambda g: min(w[2] for w in g)):
+        ws = sorted(ws, key=lambda w: w[0])
+        line = Line(top=min(w[2] for w in ws), page=page)
         seg = Segment(ws[0][4], ws[0][0], ws[0][1])
         for w in ws[1:]:
             if w[0] - seg.x1 > COLUMN_GAP_PT:
@@ -100,9 +107,9 @@ def _words_to_lines(words):
 
 def _text_layer_lines(pdf):
     lines = []
-    for page in pdf.pages[:MAX_PAGES]:
+    for n, page in enumerate(pdf.pages[:MAX_PAGES]):
         words = page.extract_words(keep_blank_chars=False, use_text_flow=False)
-        lines += _words_to_lines([(w["x0"], w["x1"], w["top"], w["bottom"], w["text"]) for w in words])
+        lines += _words_to_lines([(w["x0"], w["x1"], w["top"], w["bottom"], w["text"]) for w in words], page=n)
     return lines
 
 
@@ -113,6 +120,27 @@ def ocr_available() -> bool:
     except ImportError:
         return False
     return shutil.which("tesseract") is not None
+
+
+def _deskew(img):
+    """Straighten a slightly tilted scan. Try small angles on a shrunken black/white copy
+    and keep the one where text rows line up best (the row-darkness profile is 'spikiest')."""
+    small = img.copy()
+    small.thumbnail((800, 800))
+    bw = small.point(lambda v: 0 if v < 160 else 255)
+
+    def score(angle):
+        r = bw.rotate(angle, fillcolor=255)
+        w, h = r.size
+        data = r.tobytes()
+        rows = [w * 255 - sum(data[y * w:(y + 1) * w]) for y in range(h)]
+        return sum((rows[i + 1] - rows[i]) ** 2 for i in range(len(rows) - 1))
+
+    best = max((a / 4 for a in range(-16, 17)), key=score)  # -4.0 .. +4.0 degrees, 0.25 steps
+    if abs(best) >= 0.25:
+        log.info("Deskewing scan by %.2f degrees", best)
+        img = img.rotate(best, expand=True, fillcolor=255)
+    return img
 
 
 def _ocr_lines(pdf_bytes):
@@ -127,17 +155,22 @@ def _ocr_lines(pdf_bytes):
     try:
         for i in range(min(len(doc), MAX_PAGES)):
             img = doc[i].render(scale=scale).to_pil().convert("L")  # greyscale is enough
+            img = _deskew(img)
             # --psm 4 = "single column of text of variable sizes": keeps table rows together.
             data = pytesseract.image_to_data(img, config="--psm 4", output_type=pytesseract.Output.DICT,
                                              timeout=OCR_PAGE_TIMEOUT)
-            words = []
-            for t, x, y, w, h, conf in zip(data["text"], data["left"], data["top"], data["width"],
-                                           data["height"], data["conf"]):
+            # Group words by Tesseract's own line ids (block, paragraph, line): it follows a
+            # slightly sloping row better than grouping by y position would.
+            groups = {}
+            for t, x, y, w, h, conf, b, par, ln in zip(
+                    data["text"], data["left"], data["top"], data["width"], data["height"], data["conf"],
+                    data["block_num"], data["par_num"], data["line_num"]):
                 t = (t or "").strip().strip("|").strip()
                 if not t or float(conf) < 0:  # conf -1 = layout block, not a word
                     continue
-                words.append((x / scale, (x + w) / scale, y / scale + i * 2000, (y + h) / scale + i * 2000, t))
-            lines += _words_to_lines(words)
+                groups.setdefault((b, par, ln), []).append((x / scale, (x + w) / scale, y / scale, (y + h) / scale, t))
+            words = [w for g in groups.values() for w in g]
+            lines += _words_to_lines(words, page=i, groups=list(groups.values()))
     finally:
         doc.close()
     return lines
@@ -177,7 +210,20 @@ _ROW = re.compile(
     rf"^(?:\d{{1,3}}\.?\s+)?(?P<sku>[A-Z]{{1,6}}-?\d{{1,6}}[A-Z0-9-]*)\s+(?P<desc>.+?)\s+"
     rf"(?P<qty>{_QTY})\s+(?P<price>{_MONEY})\s+(?P<total>{_MONEY})$")
 _DATE_VALUE = re.compile(r"\d{1,2}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{4}|\d{1,2}\s+[A-Za-z]{3,9},?\s+\d{4}|\d{4}-\d{2}-\d{2}")
+# OCR doesn't know the ₹ sign and reads it as %, =, ¥, € ... stuck to the front of a number.
+# Turn such a lone symbol back into ₹ so "%88.00" parses as ₹88.00. (If OCR reads ₹ as the
+# digit 2, "₹88.00" becomes "288.00": we can't see that here, but qty x price != line total
+# then flags the line, which is exactly why every extracted value goes through the checks.)
+_FAKE_RUPEE = re.compile(r"(?<![\w.,])[%=¥€£$~*#]+(?=\d)")
+
+
+def _fix_currency(text: str) -> str:
+    return _FAKE_RUPEE.sub("₹", text)
+
+
 _STOP_WORDS = re.compile(r"total|terms|notes|amount in words|authori[sz]ed|signatory", re.I)
+# Lines that are never part of a description: page footers and a repeated table header.
+_NOT_A_WRAP = re.compile(r"continued|page\s+\d|\bqty\b.*\b(price|rate|amount)\b|^\s*(sku|item code|sr\.?)\b", re.I)
 
 
 def _after_label(segment_text: str, label_re):
@@ -238,7 +284,7 @@ def _parse_fields(lines):
             m = label.search(line.text)
             if m:
                 # Only amounts AFTER the label count ("Amount in words ... Grand Total Rs. 1,91,400.00").
-                amounts = re.findall(_MONEY, line.text[m.end():])
+                amounts = re.findall(_MONEY, _fix_currency(line.text[m.end():]))
                 amounts = [a for a in amounts if re.search(r"\d", a)]
                 if amounts:
                     try:
@@ -254,9 +300,9 @@ def _parse_fields(lines):
 
 
 def _parse_items(lines):
-    items, last = [], None
+    items, last, last_page = [], None, 0
     for line in lines:
-        text = line.text.replace("|", " ")
+        text = _fix_currency(line.text.replace("|", " "))
         text = re.sub(r"\s+", " ", text).strip()
         m = _ROW.match(text)
         if m:
@@ -273,13 +319,16 @@ def _parse_items(lines):
                 "line_total": money(m["total"]),
             }
             items.append(last)
+            last_page = line.page
             continue
         if last is None:
             continue
         if _STOP_WORDS.search(text):
             last = None  # the table has ended
             continue
-        # A wrapped description: words only, no amounts.
+        if _NOT_A_WRAP.search(text) or line.page != last_page:
+            continue  # footer / repeated header / next page: not part of the description
+        # A wrapped description: words only, no amounts, right under the row.
         if text and not re.search(r"\d+\.\d{2}", text) and len(text) < 120:
             last["description"] += " " + text
     return items
