@@ -35,6 +35,12 @@ Results on the four samples (automated tests in `backend/tests/test_pdf_reader.p
 | `sample_3_resent` | "15 Nov 2026" is understood. **PO number is highlighted: "PO-2026-001 already exists"**, and saving is refused by the database's unique constraint. |
 | `sample_4_garbled` | Text layer rejected ("only 11% normal characters"), then **read with OCR**: PO-2026-005, Green Leaf Naturals, 4 lines, ₹1,91,400. With OCR switched off (`OCR_ENABLED=0`) the user gets "can't be read automatically" and an empty form. |
 
+I also tested five POs I made myself (`backend/tests/make_test_pos.py`): an "Order No." label with a `15/11/2026`
+date and `Rs.` amounts; western grouping (`INR 124,500.00`) with a fractional quantity; a **two-page** PO; a PO with a
+**typo inside a line** (₹1,20,000 printed as ₹12,000, which is flagged); and an image-only scan **tilted by 1.5°**
+(deskewed, then OCR'd). Those tests found two bugs, both fixed: a page footer leaking into a description, and OCR
+reading the ₹ sign as `%`, `=` or `¥`.
+
 ## Run locally
 
 ```bash
@@ -114,8 +120,8 @@ Code: `backend/app/pdf_reader.py`. Endpoint: `POST /api/pos/extract` (reads only
 **Where OCR fails, and how the checks catch it:** a dropped or misread digit in a table cell (600 → 60) breaks
 qty × price = line total. A missed row, or a misread total (`1,91,400` → `1,91,490`), breaks lines = PO total.
 O/0 and I/1 swaps in a PO number end up as a different number, which a human has to spot. The highlighted field
-and the original PDF one click away make that quick. Faint, skewed or phone-photo scans can also fail; deskewing
-and thresholding would be the next step. Sending supplier documents to a third-party AI was avoided on purpose:
+and the original PDF one click away make that quick. Small tilts (±4°) are straightened before OCR. Faint,
+crumpled or phone-photo scans can still fail, and then the user is told to type the PO in by hand. Sending supplier documents to a third-party AI was avoided on purpose:
 everything runs on our own server.
 
 ## Access rules: 401 / 403 / 404, and where each check lives

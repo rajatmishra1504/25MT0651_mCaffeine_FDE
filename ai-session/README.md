@@ -40,3 +40,8 @@ Put the unedited export of the AI chat in this folder (for example `session-1.md
 - **A confusing condition** in the "find the total" loop (mixed `and`/`or` without brackets) was simplified before
   it could misfire.
 - Tested every sample through the real UI in a browser, not only with unit tests.
+- **Testing with my own POs found two bugs the samples didn't.** On a two-page PO, "Continued on next page" and the
+  repeated table header were glued onto the last item's description; descriptions no longer wrap across pages.
+  On a scan tilted by 1.5°, every line item was lost and only a "Line items not checked" warning remained. Added a
+  deskew step and grouping by Tesseract's own line ids. OCR also read the ₹ sign as `%`/`=`/`¥`, so a lone symbol
+  stuck to a number is now treated as ₹.
