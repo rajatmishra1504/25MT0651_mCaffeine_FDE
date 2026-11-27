@@ -7,6 +7,10 @@
     it complains about, with the reason underneath.
   - "Save draft" saves even if some checks fail (you may still be fixing it).
   - "Save & submit" saves, then submits. The server re-checks and refuses if anything is wrong.
+
+  Part 1 (reading PDFs): choosing a PDF sends it to POST /api/pos/extract. The server reads the
+  text layer (or OCR for a scan) and we pre-fill the form. Nothing is saved until "Save draft".
+  If the PDF can't be read we say so and leave the form empty for typing by hand.
 -->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -28,6 +32,12 @@ const file = ref(null) // newly chosen PDF
 const fileError = ref('')
 const dragOver = ref(false)
 
+// PDF reading (Part 1)
+const reading = ref(false)
+const extraction = ref(null) // last result from /api/pos/extract
+const extractionMethod = ref('manual') // saved with the PO: manual | text_layer | ocr
+const fromPdf = ref(new Set()) // which fields were filled from the PDF (shown with a blue edge)
+
 const checks = ref(null) // last result from /validate
 const serverFields = ref({}) // errors from a failed save/submit
 const loading = ref(isEdit.value)
@@ -45,6 +55,7 @@ onMounted(async () => {
       return router.replace(`/pos/${po.id}`)
     }
     existing.value = po
+    extractionMethod.value = po.extraction_method || 'manual'
     Object.assign(form, {
       po_number: po.po_number || '',
       po_date: po.po_date ? showDate(po.po_date) : '', // server sends ISO; we show DD-MM-YYYY
@@ -79,6 +90,7 @@ function payload() {
     vendor_name: form.vendor_name,
     document_total: form.document_total,
     line_items: form.line_items.filter((r) => !isBlankRow(r)),
+    extraction_method: extractionMethod.value,
   }
 }
 
@@ -161,6 +173,51 @@ function pickFile(f) {
   }
   file.value = f
   dirty.value = true
+  // A brand-new, still-empty form: read the PDF straight away.
+  // If the user has already typed something, ask before replacing it.
+  if (formIsEmpty() || confirm('Fill the form from this PDF? This replaces what you have typed.')) readPdf()
+}
+
+function formIsEmpty() {
+  return !form.po_number && !form.po_date && !form.vendor_name && !form.document_total &&
+    form.line_items.every(isBlankRow)
+}
+
+async function readPdf() {
+  if (!file.value) return
+  reading.value = true
+  extraction.value = null
+  try {
+    const fd = new FormData()
+    fd.append('file', file.value)
+    const r = await api('/api/pos/extract', { method: 'POST', form: fd })
+    extraction.value = r
+    if (!r.readable) {
+      extractionMethod.value = 'manual'
+      fromPdf.value = new Set()
+      return // leave the form as it is: never fill it with garbage
+    }
+    const f = r.fields
+    Object.assign(form, {
+      po_number: f.po_number || '',
+      po_date: f.po_date || '',
+      vendor_name: f.vendor_name || '',
+      document_total: f.document_total || '',
+      line_items: f.line_items?.length ? f.line_items.map((li) => ({ ...emptyRow(), ...li })) : [emptyRow()],
+    })
+    extractionMethod.value = r.extraction_method
+    fromPdf.value = new Set([
+      ...['po_number', 'po_date', 'vendor_name', 'document_total'].filter((k) => f[k]),
+      ...(f.line_items?.length ? ['lines'] : []),
+    ])
+    if (r.checks) checks.value = r.checks
+    touched.value = true
+  } catch (e) {
+    extraction.value = { readable: false, message: e.message }
+    if (e.fields?.file) fileError.value = e.fields.file
+  } finally {
+    reading.value = false
+  }
 }
 function onDrop(e) {
   dragOver.value = false
@@ -240,22 +297,37 @@ onBeforeRouteLeave(() => (dirty.value && !saving.value ? confirm('You have unsav
           <span v-else>Drop the PO PDF here, or <u>click to choose</u> (max 5 MB)</span>
         </label>
         <p v-if="fileError" class="field-error">{{ fileError }}</p>
-        <p class="muted small">The original is stored safely with the PO so anyone reviewing it can open it later.</p>
+
+        <div v-if="reading" class="note">⏳ Reading the PDF… (a scanned page can take up to a minute)</div>
+        <div v-else-if="extraction && extraction.readable" class="note" :class="{ warn: extraction.extraction_method === 'ocr' }">
+          <strong>{{ extraction.extraction_method === 'ocr' ? '🔍 Read with OCR' : '📄 Read from the PDF' }}.</strong>
+          Fields with a blue edge came from the PDF. Please check them against the original.
+          <div v-for="w in extraction.warnings" :key="w" class="small">• {{ w }}</div>
+        </div>
+        <div v-else-if="extraction" class="note warn">
+          <strong>⚠️ {{ extraction.message }}</strong>
+          <div class="small">The PDF will still be attached and stored with the PO.</div>
+        </div>
+        <div v-if="file && !reading" class="small">
+          <button type="button" class="btn ghost small" @click="readPdf">↻ Read this PDF again</button>
+        </div>
+        <p class="muted small">The original is stored safely with the PO so anyone reviewing it can open it later.
+          Data entry: <strong>{{ { manual: 'typed by hand', text_layer: 'read from PDF text', ocr: 'read with OCR' }[extractionMethod] }}</strong></p>
       </section>
 
       <!-- Header -->
       <section class="card">
         <h2>2. PO details</h2>
         <div class="grid4">
-          <label :class="{ invalid: err('po_number') }">PO number *
+          <label :class="{ invalid: err('po_number'), 'from-pdf': fromPdf.has('po_number') }">PO number *
             <input v-model="form.po_number" placeholder="PO-2026-001" />
             <span v-if="err('po_number')" class="field-error">{{ err('po_number') }}</span>
           </label>
-          <label :class="{ invalid: err('po_date') }">PO date *
+          <label :class="{ invalid: err('po_date'), 'from-pdf': fromPdf.has('po_date') }">PO date *
             <input v-model="form.po_date" placeholder="DD-MM-YYYY" />
             <span v-if="err('po_date')" class="field-error">{{ err('po_date') }}</span>
           </label>
-          <label class="span2" :class="{ invalid: err('vendor_name') }">Vendor *
+          <label class="span2" :class="{ invalid: err('vendor_name'), 'from-pdf': fromPdf.has('vendor_name') }">Vendor *
             <input v-model="form.vendor_name" placeholder="ABC Industries" />
             <span v-if="err('vendor_name')" class="field-error">{{ err('vendor_name') }}</span>
           </label>
@@ -266,7 +338,7 @@ onBeforeRouteLeave(() => (dirty.value && !saving.value ? confirm('You have unsav
       <section class="card">
         <h2>3. Line items</h2>
         <div class="table-wrap">
-          <table class="table lines">
+          <table class="table lines" :class="{ 'from-pdf': fromPdf.has('lines') }">
             <thead>
               <tr><th>#</th><th>SKU</th><th>Description</th><th class="num">Qty</th>
                 <th class="num">Unit price (₹)</th><th class="num">Line total (₹)</th><th></th></tr>
@@ -305,7 +377,7 @@ onBeforeRouteLeave(() => (dirty.value && !saving.value ? confirm('You have unsav
       <section class="card totals">
         <h2>4. Total and checks</h2>
         <div class="grid4">
-          <label :class="{ invalid: err('document_total') }">PO total printed on the PDF (₹) *
+          <label :class="{ invalid: err('document_total'), 'from-pdf': fromPdf.has('document_total') }">PO total printed on the PDF (₹) *
             <input v-model="form.document_total" inputmode="decimal" class="num" placeholder="1,24,500.00" />
             <span v-if="err('document_total')" class="field-error">{{ err('document_total') }}</span>
           </label>

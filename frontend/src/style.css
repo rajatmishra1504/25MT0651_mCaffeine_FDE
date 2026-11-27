@@ -130,3 +130,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #c9a88f; border-c
 .modal-bg { position: fixed; inset: 0; background: #0006; display: grid; place-items: center; z-index: 40; padding: 1rem; }
 .modal { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: .8rem; }
 .modal p { margin: 0; }
+
+/* Fields filled in from the PDF get a blue edge, so the reviewer knows what to double-check. */
+.from-pdf input, .from-pdf textarea { border-left: 4px solid #3b82f6; }
+.invalid.from-pdf input, .from-pdf .invalid input, .from-pdf .invalid textarea { border-left-color: var(--bad); }

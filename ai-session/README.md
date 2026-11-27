@@ -29,3 +29,14 @@ Put the unedited export of the AI chat in this folder (for example `session-1.md
   it's now a text box that the server parses (DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY, "15 Nov 2026").
 - Verified on a **real Postgres**, not only SQLite: the append-only trigger, and that two simultaneous approve
   clicks give exactly one 200 and one 409.
+
+## Part 1 (reading PDFs): AI output I checked and corrected
+
+- **Vendor merged with the next column.** Plain text extraction gave "ABC Industries Delivery : Bhiwandi Warehouse".
+  Fixed by rebuilding lines from word positions and treating a wide gap as a column break.
+- **OCR dropped digits inside the table grid.** At 250 dpi in Tesseract's default mode, "600" came out as "0" and
+  "450" was missing. Compared 3 page-segmentation modes and 2 image treatments, then chose 300 dpi with `--psm 4`,
+  which read every row correctly. If OCR still slips, the line-maths check flags it.
+- **A confusing condition** in the "find the total" loop (mixed `and`/`or` without brackets) was simplified before
+  it could misfire.
+- Tested every sample through the real UI in a browser, not only with unit tests.

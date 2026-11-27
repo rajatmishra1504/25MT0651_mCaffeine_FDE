@@ -142,7 +142,7 @@ const p = (path) => po.value?.checks?.problems?.[path]
         <div><div class="muted small">PO date</div><div :class="{ 'bad-text': p('po_date') }">{{ showDate(po.po_date) }}</div></div>
         <div class="span2"><div class="muted small">Vendor</div><div :class="{ 'bad-text': p('vendor_name') }">{{ po.vendor_name || '—' }}</div></div>
         <div><div class="muted small">Raised by</div><div>{{ po.created_by.full_name }}</div></div>
-        <div><div class="muted small">Data entry</div><div>{{ po.extraction_method === 'manual' ? 'Typed by hand' : po.extraction_method === 'text_layer' ? 'Read from PDF text' : po.extraction_method }}</div></div>
+        <div><div class="muted small">Data entry</div><div>{{ po.extraction_method === 'manual' ? 'Typed by hand' : po.extraction_method === 'text_layer' ? 'Read from PDF text' : po.extraction_method === 'ocr' ? 'Read with OCR (scan)' : po.extraction_method }}</div></div>
         <div class="span2"><div class="muted small">Original PDF</div><div>{{ po.pdf_filename || 'None attached' }}</div></div>
       </div>
     </section>

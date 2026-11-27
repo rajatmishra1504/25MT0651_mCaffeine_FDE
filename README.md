@@ -22,7 +22,18 @@ step is recorded, and nobody can approve their own PO, not even through the API.
 |---|---|
 | **Core A** login, roles, status flow, approve/reject rules, action history | ✅ Done. 56 automated tests cover every rule in section 3 |
 | **Core B** deployment, hosted Postgres, PDFs in a private bucket with signed links, `/health`, friendly errors and logs, secrets in env vars | ✅ Done |
-| **Part 1** PDF reading (L1/L2) | ⏳ Not built yet. POs are entered with the **Create PO form**, and the original PDF is attached and stored. All the section-5 *checks* already run on the server (required fields, valid numbers in any format, line maths, PO maths, duplicates). |
+| **Part 1 L1** digital PDF → PO number, date, vendor, total, all checks, editable form, extraction method saved and shown | ✅ Done |
+| **Part 1 L2** line items (SKU, description, qty, unit price, line total), including descriptions that wrap onto a second line | ✅ Done |
+| **Optional OCR challenge** (`sample_4_garbled.pdf`) | ✅ Done. The garbled text layer is detected and the page is OCR'd with Tesseract. The different template (grid header, "Sr." column, "Rs.", "Grand Total") is parsed and goes through every check. |
+
+Results on the four samples (automated tests in `backend/tests/test_pdf_reader.py`):
+
+| Sample | Result |
+|---|---|
+| `sample_1_digital` | All fields and all 5 lines, including the wrapped "…and Walnut Shell 250g". All checks pass. |
+| `sample_2_mismatch` | Read as printed. **PO total ₹1,42,500 is highlighted** ("lines add up to ₹1,24,500"), and submit is blocked. |
+| `sample_3_resent` | "15 Nov 2026" is understood. **PO number is highlighted: "PO-2026-001 already exists"**, and saving is refused by the database's unique constraint. |
+| `sample_4_garbled` | Text layer rejected ("only 11% normal characters"), then **read with OCR**: PO-2026-005, Green Leaf Naturals, 4 lines, ₹1,91,400. With OCR switched off (`OCR_ENABLED=0`) the user gets "can't be read automatically" and an empty form. |
 
 ## Run locally
 
@@ -78,18 +89,34 @@ origin, and no CORS setup is needed.
 9. **Response.** JSON with the PO, the check results (which fields to highlight, the calculated total, whether the
    totals match) and which buttons this user may use.
 
-## How I tell a readable PDF from an unreadable one (plan for Part 1)
+## Reading PDFs: readable vs unreadable, and how OCR works
 
-1. Extract the text layer with `pdfplumber`. If it has fewer than about 50 characters, it's a scan.
-2. If there is text, check that it *makes sense*, not just how much there is: the share of real words and
-   letters/digits, and whether anchors such as "PO", "Total", a date or an amount pattern appear. `sample_4`'s layer is
-   full of symbols like `×¸÷ ¿«°`, so it fails this test.
-3. If it is unreadable, tell the user "This PDF can't be read automatically. Please fill in the details", leave the
-   form empty (never fill it with garbage), and set `extraction_method = "manual"`.
-4. OCR next step: render the pages to images (`pypdfium2`), run Tesseract, feed the text to the **same** parser, and
-   save it as `extraction_method = "ocr"`. The same checks then catch typical OCR mistakes. O/0 or l/1 swaps or a
-   dropped decimal point break qty × price = line total, or lines = total. A misread PO number is still checked
-   against the unique constraint.
+Code: `backend/app/pdf_reader.py`. Endpoint: `POST /api/pos/extract` (reads only; nothing is saved).
+
+1. **Text layer first.** `pdfplumber` gives every word *with its position*.
+2. **Does the text make sense?** (`assess_text`). It's unreadable if it has fewer than 40 characters (a scan), or
+   fewer than 85% normal letters/digits/punctuation (sample 4's layer is `×¸÷ ¿«°…`, only 11%), or too few real
+   words, or no "PO/Order" and "Total" anchors. So it checks the *meaning* of the text, not just its length.
+3. **OCR fallback** (only when step 2 fails): `pypdfium2` renders the page at 300 dpi and Tesseract reads it in
+   `--psm 4` mode, which keeps table rows together. At 200 dpi, or in the default mode, it dropped digits inside the
+   table grid (600 → "0"), so I tested and picked these settings. Each page is capped at 45 s and the first 3 pages.
+4. **One parser for both sources.** Words become lines, and a wide horizontal gap counts as a column break. That's
+   what separates "Vendor : ABC Industries" from "Delivery : Bhiwandi Warehouse" on the same line, and it lets the
+   parser find a value **under** its label in a boxed grid (sample 4). Label variants: `PO Number`, `P.O. #`,
+   `Order No.`, `Purchase Order No.`; `PO Date`/`Order Date`; `Vendor`/`Supplier`; `PO TOTAL`/`Grand Total`/`Total`.
+   Line items are read **from the right** (qty, unit price, amount), so numbers inside descriptions such as "200ml"
+   don't confuse it. A following line with no amounts is a wrapped description.
+5. **Never garbage.** If nothing usable is found, the user sees "This PDF can't be read automatically: <reason>.
+   Please fill in the details by hand", the form stays empty, and `extraction_method = manual`.
+6. **Every value is re-checked.** Extracted values go through exactly the same server checks as typed ones, on read
+   and again on submit. The form marks PDF-filled fields with a blue edge and OCR'd POs with a yellow warning.
+
+**Where OCR fails, and how the checks catch it:** a dropped or misread digit in a table cell (600 → 60) breaks
+qty × price = line total. A missed row, or a misread total (`1,91,400` → `1,91,490`), breaks lines = PO total.
+O/0 and I/1 swaps in a PO number end up as a different number, which a human has to spot. The highlighted field
+and the original PDF one click away make that quick. Faint, skewed or phone-photo scans can also fail; deskewing
+and thresholding would be the next step. Sending supplier documents to a third-party AI was avoided on purpose:
+everything runs on our own server.
 
 ## Access rules: 401 / 403 / 404, and where each check lives
 
@@ -124,6 +151,8 @@ created_by_id<>?`. If two approvers click at the same moment, exactly one row up
 ## Key decisions and libraries
 
 - **Flask + Vue 3 (Vite)**. This is the stack I've used before. No UI library or starter template; plain CSS.
+- **pdfplumber** (text layer with word positions), **pypdfium2 + Tesseract** (OCR, installed in the Docker image).
+  Everything runs on our own server, with no external AI API.
 - **SQLAlchemy 2 + psycopg 3** on **Supabase Postgres**. **Supabase Storage** (private bucket) for PDFs. **Render**
   (Docker) for hosting. All free, no card needed.
 - **Money as integer paise** and **quantity as an exact decimal**. Never floats (`0.1 + 0.2 ≠ 0.3`). Dates are
@@ -150,8 +179,11 @@ created_by_id<>?`. If two approvers click at the same moment, exactly one row up
 
 ## Known limitations and next steps
 
-- **Part 1 (reading PDFs) isn't built yet.** That's next: L1 header and total from the text layer, L2 line items, and
-  the garbled-text detection described above.
+- **PDF parsing is rule-based.** It covers the label variants and two templates seen so far. A very different
+  supplier layout (e.g. SKUs with no letters-dash-digits pattern, or amounts in separate columns per tax) would need
+  new rules. The checks still catch wrong numbers, and the user can always correct the form.
+- OCR on Render's free tier is slow (a few seconds to about 30 s per page on a shared CPU). A background job with a
+  progress indicator would be better for multi-page scans.
 - No login rate limiting or account lockout. I'd add per-IP throttling (`Flask-Limiter`).
 - Tokens live in `sessionStorage` (signing out = closing the tab). An httpOnly cookie with CSRF protection would be
   safer against XSS.
