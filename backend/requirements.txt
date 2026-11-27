@@ -1,0 +1,19 @@
+# Web framework + production server
+Flask==3.1.3
+gunicorn==23.0.0
+
+# Database: SQLAlchemy talks to Postgres through the psycopg (v3) driver
+SQLAlchemy==2.0.43
+psycopg[binary]==3.2.10
+
+# Password hashing (bcrypt is slow on purpose, which makes guessing passwords expensive)
+bcrypt==4.3.0
+
+# Signed, expiring login tokens (comes with Flask, pinned here for clarity)
+itsdangerous==2.2.0
+
+# Talking to Supabase Storage over its REST API
+requests==2.32.5
+
+# Tests (not needed in production, but tiny)
+pytest==8.4.2

@@ -1,0 +1,22 @@
+# Secrets: never commit these
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Local dev data
+backend/local_dev.db
+backend/local_uploads/
+*.db
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+.DS_Store
