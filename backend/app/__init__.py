@@ -14,7 +14,7 @@ import secrets
 from flask import Flask, send_from_directory
 
 from . import db
-from .config import Config
+from .config import Config, _normalise_db_url
 from .errors import register_error_handlers, setup_logging
 
 log = logging.getLogger("po_tool")
@@ -36,6 +36,8 @@ def create_app(overrides: dict = None) -> Flask:
         app.config["SECRET_KEY"] = secrets.token_hex(32)
         log.warning("SECRET_KEY not set: using a random one (logins reset on restart). Fine for local dev only.")
 
+    # Normalise here too, so a URL passed in `overrides` also gets the psycopg driver prefix.
+    app.config["DATABASE_URL"] = _normalise_db_url(app.config["DATABASE_URL"])
     db.init_engine(app.config["DATABASE_URL"])
     log.info("Database ready (%s), storage=%s", db.engine.dialect.name, app.config["STORAGE_BACKEND"])
 

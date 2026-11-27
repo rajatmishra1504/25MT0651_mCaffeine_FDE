@@ -1,0 +1,31 @@
+# AI session
+
+Put the unedited export of the AI chat in this folder (for example `session-1.md`), and the share link here:
+
+- Share link: `<paste link>`
+
+## How I broke the problem down
+
+1. Read the brief and the four sample PDFs. Wrote down the expected result for each sample (sample 2's lines sum to
+   ₹1,24,500 vs ₹1,42,500 printed; sample 3 duplicates PO-2026-001; sample 4's text layer is garbage).
+2. Built the compulsory Core first: data model → login → **one file with every permission rule** → workflow routes →
+   storage → health and logging.
+3. Wrote automated tests for every rule in section 3 *before* the UI, then the Vue screens, then a browser test of the
+   whole flow (create → reject → fix → resubmit → approve).
+
+## AI output I checked and corrected
+
+- **Line-total auto-fill bug.** The first version filled "Line total" when you *left the price box*. The browser
+  test showed that typing a line total then appended to the computed value (`60000.00INR 60,000.00`). Changed it so
+  the box fills only when the user leaves it *empty*. A typed value is never overwritten, because a typed value that
+  disagrees is exactly what the check must flag.
+- **Database URL bug.** A URL passed straight into `create_app()` skipped the `postgresql+psycopg://` rewrite. It
+  passed on my machine only because the old `psycopg2` driver happened to be installed. Running the tests in a clean
+  virtualenv with the exact pinned versions exposed it, and the fix moved normalisation into the app factory.
+- **Too-weak test.** The "users never see a stack trace" test accepted a 200, so it could pass without ever hitting
+  the error path. Tightened it to require the 500 with a reference ID.
+- **Money regex.** `\bINR\b` didn't match `INR1,24,500` (no word boundary between R and 1). Fixed, with a test case.
+- **Date input.** The browser's date picker showed MM/DD/YYYY in an en-US browser. The brief wants DD-MM-YYYY, so
+  it's now a text box that the server parses (DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY, "15 Nov 2026").
+- Verified on a **real Postgres**, not only SQLite: the append-only trigger, and that two simultaneous approve
+  clicks give exactly one 200 and one 409.

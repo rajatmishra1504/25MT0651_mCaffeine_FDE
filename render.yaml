@@ -1,0 +1,24 @@
+# Render "Blueprint": lets Render create the web service from this file.
+# Secret values are NOT here (sync: false) - you paste them in Render's dashboard.
+services:
+  - type: web
+    name: pep-po-desk
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true   # Render creates a long random value for you
+      - key: SEED_PASSWORD
+        sync: false
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: po-pdfs
