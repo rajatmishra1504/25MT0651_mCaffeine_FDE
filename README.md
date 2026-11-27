@@ -1,13 +1,13 @@
 # PO Desk: Purchase Order approvals for PEP Brands
 
-**Admission number:** `<YOUR_ADMISSION_NUMBER>` · **Name:** Rajat Mishra
+**Admission number:** `25MT0651` · **Name:** Rajat Mishra
 
 A small internal web app that replaces the inbox-and-spreadsheet PO process. Creators raise POs and attach the
 original PDF. The server checks the numbers and blocks duplicates. Finance approves or rejects with a reason. Every
 step is recorded, and nobody can approve their own PO, not even through the API.
 
-- **Live URL:** `<https://your-app.onrender.com>` (free tier: the first request after a quiet spell can take 30–60 s; the app shows a "waking up" banner)
-- **Health check:** `<https://your-app.onrender.com>/health`
+- **Live URL:** https://pep-po-desk.onrender.com (free tier: the first request after a quiet spell can take 30–60 s; the app shows a "waking up" banner)
+- **Health check:** https://pep-po-desk.onrender.com/health
 
 | Username | Role | Password |
 |---|---|---|
