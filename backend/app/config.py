@@ -31,6 +31,12 @@ _load_dotenv(os.path.join(_here, "..", ".env"))
 _load_dotenv(os.path.join(_here, "..", "..", ".env"))
 
 
+def _env(name: str, default: str = "") -> str:
+    """Read an env var and strip spaces/newlines. A value pasted into a dashboard
+    often carries an invisible trailing newline, which breaks URLs and keys."""
+    return (os.environ.get(name) or "").strip() or default
+
+
 def _normalise_db_url(url: str) -> str:
     """Hosts give URLs like 'postgres://...' or 'postgresql://...'.
     SQLAlchemy needs to be told which driver to use, so we rewrite it to
@@ -45,11 +51,11 @@ def _normalise_db_url(url: str) -> str:
 class Config:
     # --- Core ---------------------------------------------------------------
     # Used to sign login tokens and file links. MUST be a long random string in production.
-    SECRET_KEY = os.environ.get("SECRET_KEY", "")
+    SECRET_KEY = _env("SECRET_KEY", "")
 
     # e.g. postgresql://user:pass@host:5432/postgres  (Supabase / Neon)
     # Falls back to a local SQLite file ONLY for development and tests.
-    DATABASE_URL = _normalise_db_url(os.environ.get("DATABASE_URL", "sqlite:///local_dev.db"))
+    DATABASE_URL = _normalise_db_url(_env("DATABASE_URL", "sqlite:///local_dev.db"))
 
     # How long a login lasts before the user must sign in again.
     TOKEN_MAX_AGE_SECONDS = int(os.environ.get("TOKEN_MAX_AGE_SECONDS", str(12 * 60 * 60)))
@@ -57,10 +63,10 @@ class Config:
     # --- File storage ---------------------------------------------------------
     # "supabase" in production (object storage, survives restarts)
     # "local" only for development (Render wipes the disk on restart!)
-    STORAGE_BACKEND = os.environ.get("STORAGE_BACKEND", "local")
-    SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
-    SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
-    SUPABASE_BUCKET = os.environ.get("SUPABASE_BUCKET", "po-pdfs")
+    STORAGE_BACKEND = _env("STORAGE_BACKEND", "local")
+    SUPABASE_URL = _env("SUPABASE_URL", "").rstrip("/")
+    SUPABASE_SERVICE_KEY = _env("SUPABASE_SERVICE_KEY", "")
+    SUPABASE_BUCKET = _env("SUPABASE_BUCKET", "po-pdfs")
     LOCAL_STORAGE_DIR = os.environ.get("LOCAL_STORAGE_DIR", os.path.join(_here, "..", "local_uploads"))
     # Signed file links expire after this many seconds.
     SIGNED_URL_TTL_SECONDS = int(os.environ.get("SIGNED_URL_TTL_SECONDS", "300"))
@@ -72,7 +78,7 @@ class Config:
     # --- Seeding --------------------------------------------------------------
     # If set, the 4 test users are created on startup (only if they don't exist yet).
     # The password lives in an env var so it is not in the code.
-    SEED_PASSWORD = os.environ.get("SEED_PASSWORD", "")
+    SEED_PASSWORD = _env("SEED_PASSWORD", "")
 
     # Where the built Vue app lives (served by Flask in production).
     FRONTEND_DIST = os.environ.get("FRONTEND_DIST", os.path.join(_here, "..", "..", "frontend", "dist"))
