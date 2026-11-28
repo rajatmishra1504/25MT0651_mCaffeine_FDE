@@ -14,7 +14,7 @@
 2. Built the compulsory Core first: data model → login → **one file with every permission rule** → workflow routes →
    storage → health and logging.
 3. Wrote automated tests for every rule in section 3 *before* the UI, then the Vue screens, then a browser test of the
-   whole flow (create → reject → fix → resubmit → approve).
+   whole flow (create → reject → fix → resubmit → approve). I developed this web app in local machine first in vs code then commited all along that's why commits are at same times and i have also used inline code suggestion help with extensions present in vs code.
 
 ## AI output I checked and corrected
 
