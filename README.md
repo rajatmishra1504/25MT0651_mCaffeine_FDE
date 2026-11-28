@@ -293,6 +293,6 @@ also refuses any `UPDATE` or `DELETE` on the `action_history` table, even from r
 
 ## AI usage
 
-- **Transcript share link:** https://chatgpt.com/share/6b0ac394-a28c-83ee-9e97-187cd50bf0fd
+- **Transcript share link:** [https://chatgpt.com/share/6b0ac394-a28c-83ee-9e97-187cd50bf0fd](https://chatgpt.com/share/6b0ad90e-03bc-83e8-97ef-204135125d05)
 - Details are in [`/ai-session/`](ai-session/README.md): how I broke the problem down, the AI tools and
   sessions I used, and the AI mistakes I caught and fixed.
