@@ -4,7 +4,7 @@
 
 | What | Tool | Link |
 |---|---|---|
-| Breaking the PO system down and planning the build | ChatGPT | https://chatgpt.com/share/6b0ac394-a28c-83ee-9e97-187cd50bf0fd |
+| Breaking the PO system down and planning the build | ChatGPT | [https://chatgpt.com/share/6b0ac394-a28c-83ee-9e97-187cd50bf0fd](https://chatgpt.com/share/6b0ad90e-03bc-83e8-97ef-204135125d05) |
 
 
 ## How I broke the problem down
