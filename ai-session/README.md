@@ -6,8 +6,6 @@
 |---|---|---|
 | Breaking the PO system down and planning the build | ChatGPT | https://chatgpt.com/share/6b0ac394-a28c-83ee-9e97-187cd50bf0fd |
 
-I also used Claude: for code help while writing and fixing the code, and in one chat on 28-11-2026 for the final
-check described at the end of this file (live test, OCR timeout fix, extra tests and the README rewrite).
 
 ## How I broke the problem down
 
