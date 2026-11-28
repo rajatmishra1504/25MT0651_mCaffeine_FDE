@@ -1,15 +1,13 @@
 # AI session
 
-## Sessions and links
+## Transcript
 
-| What | Tool | Link / file |
+| What | Tool | Link |
 |---|---|---|
-| Breaking the PO system down into parts | ChatGPT | https://chatgpt.com/share/6b0ac394-a28c-83ee-9e97-187cd50bf0fd |
-| Building, testing and deploying the app | Claude | `<share link>` · export: `<file in this folder>` |
-| Final check on 28-11-2026: live test, OCR fix on Render, extra tests, README rewrite | Claude | `<share link>` |
+| Breaking the PO system down and planning the build | ChatGPT | https://chatgpt.com/share/6b0ac394-a28c-83ee-9e97-187cd50bf0fd |
 
-More than one session was used because <one line: e.g. the chat hit its length limit / I planned in one tool and built in another>.
-No inline autocomplete was used. <!-- change this if you did use it -->
+I also used Claude: for code help while writing and fixing the code, and in one chat on 28-11-2026 for the final
+check described at the end of this file (live test, OCR timeout fix, extra tests and the README rewrite).
 
 ## How I broke the problem down
 

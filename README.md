@@ -111,7 +111,7 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp ../.env.example ../.env           # then set SEED_PASSWORD (e.g. rajat); leave DATABASE_URL empty to use SQLite
+cp ../.env.example ../.env           # then set SEED_PASSWORD=rajat; leave DATABASE_URL empty to use SQLite
 python wsgi.py                       # API on http://127.0.0.1:5000
 
 # 2. Frontend (Node 20+), in a second terminal
@@ -272,7 +272,7 @@ also refuses any `UPDATE` or `DELETE` on the `action_history` table, even from r
    approve their own PO. Both are the app working as designed, so I'd explain that to Finance.
 4. Check Render → **Environment**: are `DATABASE_URL`, `SECRET_KEY` and the Supabase keys still set? If
    `SECRET_KEY` changed, everyone is logged out, and signing in again fixes it.
-5. Run `python tests_e2e/live_check.py https://pep-po-desk.onrender.com <password>` to check every step of the
+5. Run `python tests_e2e/live_check.py https://pep-po-desk.onrender.com rajat` to check every step of the
    flow in about a minute.
 
 ## Known limitations and what I'd do next

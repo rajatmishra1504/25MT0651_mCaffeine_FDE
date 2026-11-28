@@ -1,10 +1,10 @@
 # End-to-end browser test of the whole workflow (Playwright). Run the app on :5000 with
-# SEED_PASSWORD=Pep@2026 and a fresh database, put the sample PDFs in /tmp/samples, then:
+# SEED_PASSWORD=rajat and a fresh database, put the sample PDFs in /tmp/samples, then:
 #   python tests_e2e/browser_flow.py
 import sys, glob
 from playwright.sync_api import sync_playwright
 B = "http://localhost:5000"
-PW = "Pep@2026"
+PW = "rajat"
 errors = []
 s2 = glob.glob("/tmp/samples/*sample_2*")[0]
 

@@ -2,7 +2,7 @@
 Smoke test of a running PO Desk, through the real HTTP API (exactly what curl/Postman would do).
 
     python tests_e2e/live_check.py https://pep-po-desk.onrender.com rajat
-    python tests_e2e/live_check.py http://127.0.0.1:5000 <SEED_PASSWORD>
+    python tests_e2e/live_check.py http://127.0.0.1:5000 rajat
 
 It checks every section-3 rule, the PO checks, duplicates, file storage and /health.
 It creates two POs named PO-LIVECHECK-... and drives them to APPROVED, so nothing is left
