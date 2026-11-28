@@ -18,7 +18,9 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', json, form } = {}) {
+// quiet: true = don't show the "waking up" banner for this call. Used for reading a PDF,
+// which can legitimately take a while (OCR) and already shows its own progress message.
+export async function api(path, { method = 'GET', json, form, quiet = false } = {}) {
   const headers = {}
   if (auth.token) headers.Authorization = `Bearer ${auth.token}`
   let body
@@ -29,7 +31,7 @@ export async function api(path, { method = 'GET', json, form } = {}) {
   }
 
   network.pending++
-  const slowTimer = setTimeout(() => (network.slow = true), 4000)
+  const slowTimer = quiet ? null : setTimeout(() => (network.slow = true), 4000)
   let res
   try {
     res = await fetch(path, { method, headers, body })

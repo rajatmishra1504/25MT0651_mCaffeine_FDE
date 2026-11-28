@@ -190,7 +190,7 @@ async function readPdf() {
   try {
     const fd = new FormData()
     fd.append('file', file.value)
-    const r = await api('/api/pos/extract', { method: 'POST', form: fd })
+    const r = await api('/api/pos/extract', { method: 'POST', form: fd, quiet: true })
     extraction.value = r
     if (!r.readable) {
       extractionMethod.value = 'manual'
@@ -298,7 +298,7 @@ onBeforeRouteLeave(() => (dirty.value && !saving.value ? confirm('You have unsav
         </label>
         <p v-if="fileError" class="field-error">{{ fileError }}</p>
 
-        <div v-if="reading" class="note">⏳ Reading the PDF… (a scanned page can take up to a minute)</div>
+        <div v-if="reading" class="note">⏳ Reading the PDF… A digital PDF takes a second. A scanned page needs OCR and can take up to two minutes on the free server.</div>
         <div v-else-if="extraction && extraction.readable" class="note" :class="{ warn: extraction.extraction_method === 'ocr' }">
           <strong>{{ extraction.extraction_method === 'ocr' ? '🔍 Read with OCR' : '📄 Read from the PDF' }}.</strong>
           Fields with a blue edge came from the PDF. Please check them against the original.
