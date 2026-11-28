@@ -28,6 +28,7 @@ never filled with garbage.
 """
 import io
 import logging
+import os
 import re
 import shutil
 import statistics
@@ -39,7 +40,10 @@ log = logging.getLogger("po_tool.pdf")
 
 MAX_PAGES = 3          # POs are 1-2 pages; never spend time on a 200-page attachment
 OCR_DPI = 300          # 300 dpi read every table digit correctly in tests; 200 dropped some
-OCR_PAGE_TIMEOUT = 45  # seconds per page; Render's free CPU is slow, so cap it
+# Seconds allowed per page. Takes ~1.5 s on a laptop, but Render's free tier gives only a small
+# share of one CPU: a 45 s cap timed out on sample 4 there, so the default is 100 s (gunicorn
+# allows 180 s per request). Change it with OCR_PAGE_TIMEOUT_SECONDS without touching the code.
+OCR_PAGE_TIMEOUT = int(os.environ.get("OCR_PAGE_TIMEOUT_SECONDS", "100"))
 COLUMN_GAP_PT = 14     # horizontal gap (in PDF points) that counts as a column break
 
 
