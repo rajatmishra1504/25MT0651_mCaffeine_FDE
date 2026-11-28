@@ -1,8 +1,15 @@
 # AI session
 
-Put the unedited export of the AI chat in this folder (for example `session-1.md`), and the share link here:
+## Sessions and links
 
-- Share link: `<paste link>`
+| What | Tool | Link / file |
+|---|---|---|
+| Breaking the PO system down into parts | ChatGPT | https://chatgpt.com/share/6b0ac394-a28c-83ee-9e97-187cd50bf0fd |
+| Building, testing and deploying the app | Claude | `<share link>` · export: `<file in this folder>` |
+| Final check on 28-11-2026: live test, OCR fix on Render, extra tests, README rewrite | Claude | `<share link>` |
+
+More than one session was used because <one line: e.g. the chat hit its length limit / I planned in one tool and built in another>.
+No inline autocomplete was used. <!-- change this if you did use it -->
 
 ## How I broke the problem down
 
@@ -45,3 +52,16 @@ Put the unedited export of the AI chat in this folder (for example `session-1.md
   On a scan tilted by 1.5°, every line item was lost and only a "Line items not checked" warning remained. Added a
   deskew step and grouping by Tesseract's own line ids. OCR also read the ₹ sign as `%`/`=`/`¥`, so a lone symbol
   stuck to a number is now treated as ₹.
+
+## Final check (28-11-2026): what testing the live site found
+
+- **OCR worked locally but timed out on Render.** Sample 4 takes about 1.5 s on a laptop, but on the live site it
+  ran past the 45 s per-page limit twice, so users got the "fill in by hand" message. Cause: Tesseract starts
+  several threads, and on the free plan's small CPU share they slow each other down. Fix: `OMP_THREAD_LIMIT=1`,
+  a 100 s per-page limit (configurable) and a 180 s request timeout.
+- **Wrong banner during OCR.** While a scan was being read, the header said "The server is waking up". It now
+  stays hidden for PDF reading, which has its own progress message.
+- **Out-of-date hint.** The form said PDF-filled fields have a "blue edge", but after the restyle the edge is
+  caramel.
+- Added 17 more tests for edge cases, and `tests_e2e/live_check.py`, which runs about 30 checks against the
+  deployed site.
