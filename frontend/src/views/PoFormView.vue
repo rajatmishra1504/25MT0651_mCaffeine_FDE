@@ -36,7 +36,7 @@ const dragOver = ref(false)
 const reading = ref(false)
 const extraction = ref(null) // last result from /api/pos/extract
 const extractionMethod = ref('manual') // saved with the PO: manual | text_layer | ocr
-const fromPdf = ref(new Set()) // which fields were filled from the PDF (shown with a blue edge)
+const fromPdf = ref(new Set()) // which fields were filled from the PDF (shown with a coloured left edge)
 
 const checks = ref(null) // last result from /validate
 const serverFields = ref({}) // errors from a failed save/submit
@@ -301,7 +301,7 @@ onBeforeRouteLeave(() => (dirty.value && !saving.value ? confirm('You have unsav
         <div v-if="reading" class="note">⏳ Reading the PDF… A digital PDF takes a second. A scanned page needs OCR and can take up to two minutes on the free server.</div>
         <div v-else-if="extraction && extraction.readable" class="note" :class="{ warn: extraction.extraction_method === 'ocr' }">
           <strong>{{ extraction.extraction_method === 'ocr' ? '🔍 Read with OCR' : '📄 Read from the PDF' }}.</strong>
-          Fields with a blue edge came from the PDF. Please check them against the original.
+          Fields with a coloured left edge came from the PDF. Please check them against the original.
           <div v-for="w in extraction.warnings" :key="w" class="small">• {{ w }}</div>
         </div>
         <div v-else-if="extraction" class="note warn">
